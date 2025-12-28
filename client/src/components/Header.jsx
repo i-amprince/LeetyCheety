@@ -1,15 +1,20 @@
 export default function Header() {
-  return (
-    <header className="bg-white shadow-sm border-b">
-      <div className="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
-        <h1 className="text-xl font-semibold text-slate-800">
-          LeetCode Tracker
-        </h1>
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.reload();
+  }
 
-        <span className="text-sm text-slate-500">
-          Personal Study Dashboard
-        </span>
-      </div>
+  return (
+    <header className="flex justify-between items-center px-6 py-4 border-b">
+      <h1 className="text-xl font-semibold">LeetCode Tracker</h1>
+
+      <button
+        onClick={handleLogout}
+        className="text-sm text-red-600 hover:underline"
+      >
+        Logout
+      </button>
     </header>
   );
 }
