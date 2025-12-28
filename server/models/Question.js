@@ -14,6 +14,12 @@ const QuestionSchema = new mongoose.Schema(
       enum: ["Solved", "Unsolved", "Revising"],
       default: "Unsolved",
     },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+
     hint: String,
     solution: String,
     categories: [String],

@@ -4,6 +4,8 @@ const dotenv = require("dotenv");
 
 const connectDB = require("./config/db");
 const questionRoutes = require("./routes/question.routes");
+const authRoutes = require("./routes/auth.routes");
+
 
 dotenv.config();
 
@@ -16,12 +18,16 @@ connectDB();
 app.use(cors());
 app.use(express.json());
 
+app.use("/api/questions", questionRoutes);
+app.use("/api/auth", authRoutes);
+
 // Routes
 app.get("/", (req, res) => {
   res.send("API running");
 });
 
-app.use("/api/questions", questionRoutes);
+
+
 
 // Start server
 const PORT = process.env.PORT || 5000;
