@@ -1,8 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Header from "../components/Header";
 import QuestionCard from "../components/QuestionCard";
 import QuestionForm from "../components/QuestionForm";
 import Modal from "../components/Modal";
+
+import {
+  createQuestion,
+  getQuestions,
+  updateQuestion as apiUpdate,
+  deleteQuestion as apiDelete,
+} from "../api/questions";
 
 const DIFF_RANK = { green: 1, yellow: 2, orange: 3, red: 4 };
 
@@ -11,54 +18,45 @@ export default function Dashboard() {
   const [showForm, setShowForm] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState(null);
 
-  // SORT
+  // SORT / FILTER / SEARCH
   const [sortBy, setSortBy] = useState("created_desc");
-
-  // FILTERS
   const [filterDifficulty, setFilterDifficulty] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterTopic, setFilterTopic] = useState("all");
-
-  // SEARCH
   const [search, setSearch] = useState("");
-
-  // RANDOM MODE
   const [randomMode, setRandomMode] = useState(false);
 
-  function addQuestion(q) {
-    setQuestions((prev) => [
-      ...prev,
-      {
-        ...q,
-        id: Date.now(),
-        createdAt: Date.now(),
-        solvedAt: q.status === "Solved" ? Date.now() : null,
-      },
-    ]);
+  // 🔹 LOAD QUESTIONS
+  useEffect(() => {
+    loadQuestions();
+  }, []);
+
+  async function loadQuestions() {
+    const res = await getQuestions();
+    setQuestions(res.data);
+  }
+
+  // 🔹 ADD
+  async function addQuestion(q) {
+    const res = await createQuestion(q);
+    setQuestions((prev) => [res.data, ...prev]);
     closeForm();
   }
 
-  function updateQuestion(updated) {
+  // 🔹 UPDATE
+  async function updateQuestion(updated) {
+    const res = await apiUpdate(updated._id, updated);
     setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === updated.id
-          ? {
-              ...updated,
-              createdAt: q.createdAt,
-              solvedAt:
-                updated.status === "Solved"
-                  ? q.solvedAt || Date.now()
-                  : null,
-            }
-          : q
-      )
+      prev.map((q) => (q._id === res.data._id ? res.data : q))
     );
     closeForm();
   }
 
-  function deleteQuestion(id) {
+  // 🔹 DELETE
+  async function deleteQuestion(id) {
     if (!window.confirm("Delete this question?")) return;
-    setQuestions((prev) => prev.filter((q) => q.id !== id));
+    await apiDelete(id);
+    setQuestions((prev) => prev.filter((q) => q._id !== id));
   }
 
   function closeForm() {
@@ -66,7 +64,7 @@ export default function Dashboard() {
     setEditingQuestion(null);
   }
 
-  // 🔹 TOPIC LIST
+  // 🔹 TOPICS
   const allTopics = useMemo(() => {
     const set = new Set();
     questions.forEach((q) =>
@@ -79,17 +77,14 @@ export default function Dashboard() {
   const filteredQuestions = useMemo(() => {
     let arr = [...questions];
 
-    if (filterDifficulty !== "all") {
+    if (filterDifficulty !== "all")
       arr = arr.filter((q) => q.difficulty === filterDifficulty);
-    }
 
-    if (filterStatus !== "all") {
+    if (filterStatus !== "all")
       arr = arr.filter((q) => q.status === filterStatus);
-    }
 
-    if (filterTopic !== "all") {
+    if (filterTopic !== "all")
       arr = arr.filter((q) => q.categories?.includes(filterTopic));
-    }
 
     if (search.trim()) {
       const s = search.toLowerCase();
@@ -103,13 +98,10 @@ export default function Dashboard() {
 
     switch (sortBy) {
       case "created_asc":
-        arr.sort((a, b) => a.createdAt - b.createdAt);
+        arr.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
         break;
       case "created_desc":
-        arr.sort((a, b) => b.createdAt - a.createdAt);
-        break;
-      case "solved_desc":
-        arr.sort((a, b) => (b.solvedAt || 0) - (a.solvedAt || 0));
+        arr.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         break;
       case "difficulty_asc":
         arr.sort(
@@ -135,14 +127,12 @@ export default function Dashboard() {
     sortBy,
   ]);
 
-  // 🎲 RANDOM 10 (from filtered set)
+  // 🎲 RANDOM 10
   const visibleQuestions = useMemo(() => {
     if (!randomMode) return filteredQuestions;
-
-    const shuffled = [...filteredQuestions].sort(
-      () => Math.random() - 0.5
-    );
-    return shuffled.slice(0, 10);
+    return [...filteredQuestions]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 10);
   }, [filteredQuestions, randomMode]);
 
   return (
@@ -158,10 +148,8 @@ export default function Dashboard() {
             <div className="flex gap-3">
               <button
                 onClick={() => setRandomMode((p) => !p)}
-                className={`px-4 py-2 rounded-md text-sm border ${
-                  randomMode
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white"
+                className={`px-4 py-2 border rounded-md text-sm ${
+                  randomMode ? "bg-indigo-600 text-white" : ""
                 }`}
               >
                 🎲 Random 10
@@ -229,7 +217,6 @@ export default function Dashboard() {
             >
               <option value="created_desc">Newest Added</option>
               <option value="created_asc">Oldest Added</option>
-              <option value="solved_desc">Recently Solved</option>
               <option value="difficulty_asc">Easy → Hard</option>
               <option value="difficulty_desc">Hard → Easy</option>
             </select>
@@ -240,13 +227,13 @@ export default function Dashboard() {
         <div className="grid gap-4">
           {visibleQuestions.map((q) => (
             <QuestionCard
-              key={q.id}
+              key={q._id}
               question={q}
               onEdit={() => {
                 setEditingQuestion(q);
                 setShowForm(true);
               }}
-              onDelete={() => deleteQuestion(q.id)}
+              onDelete={() => deleteQuestion(q._id)}
             />
           ))}
         </div>
